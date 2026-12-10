@@ -60,13 +60,14 @@ PostgreSQL (pgAdmin) · SQL · Python (pandas, SQLAlchemy, matplotlib, seaborn) 
 
 Original (raw) model: `images/er_diagram_raw.jpeg`. Power BI model: `images/powerbi_data_model.png`.
 
-## 6. Dashboards
-**Power BI** (`powerbi/PowerBI_Dashboard.pbix`): KPI cards, top 10 campaigns by clicks, platform and hourly charts, event funnel.
-DAX measures: `Click`, `Impression`, `Purchase`, `CTR (%)` (= Clicks ÷ Impressions × 100), `Total Events`.
+## 6. Power BI Dashboard
+File: `powerbi/PowerBI_Dashboard.pbix`
 
-**Excel** (`excel/Excel_dashboard.xlsx`): KPI cards (total budget 2,535,923.78 · 9,841 unique users · 50 campaigns · 400,000 events), events by ad type and event type, budget by campaign, events by weekday and time of day.
+- **KPI cards**, **top 10 campaigns by clicks**, **platform** and **hourly** charts, and the **event funnel**.
+- **DAX measures:** `Click`, `Impression`, `Purchase`, `CTR (%)` (= Clicks ÷ Impressions × 100), `Total Events`.
+- **Data model:** `fact_ad_events` connected to `dim_users`, `dim_ads` and `dim_date` (one-to-many, star schema).
 
-![Excel dashboard](images/excel_dashboard.png)
+![Power BI data model](images/powerbi_data_model.png)
 
 ## 7. Key findings
 **Funnel**
