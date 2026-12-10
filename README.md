@@ -63,9 +63,20 @@ Original (raw) model: `images/er_diagram_raw.jpeg`. Power BI model: `images/powe
 ## 6. Power BI Dashboard
 File: `powerbi/PowerBI_Dashboard.pbix`
 
-- **KPI cards**, **top 10 campaigns by clicks**, **platform** and **hourly** charts, and the **event funnel**.
-- **DAX measures:** `Click`, `Impression`, `Purchase`, `CTR (%)` (= Clicks ÷ Impressions × 100), `Total Events`.
-- **Data model:** `fact_ad_events` connected to `dim_users`, `dim_ads` and `dim_date` (one-to-many, star schema).
+![Power BI dashboard](images/powerbi_dashboard.png)
+
+**What's on the page**
+- **KPI cards:** Total Clicks (40K), Total Impressions (340K), Total Purchases (2K), Click-Through Rate (11.79%).
+- **Top 10 Campaign Performance by Clicks:** ranks campaigns by click volume.
+- **Slicers:** Age Group and Country, which filter every visual on the page.
+- **Clicks by Advertising Platform:** Facebook vs Instagram.
+- **Hourly Ad Engagement Trends:** events by hour of day (0–23).
+- **Event Volume by Type:** funnel from impressions to clicks, likes, comments, purchases and shares.
+- **Event Share by Platform:** Facebook 63.52% vs Instagram 36.48% of the 400K events.
+
+**DAX measures:** `Click`, `Impression`, `Purchase`, `CTR (%)` (= Clicks ÷ Impressions × 100), `Total Events`.
+
+**Data model:** `fact_ad_events` connected to `dim_users`, `dim_ads` and `dim_date` (one-to-many, star schema).
 
 ![Power BI data model](images/powerbi_data_model.png)
 
