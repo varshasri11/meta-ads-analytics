@@ -1,57 +1,133 @@
 # Meta Ads Performance Analytics
 
-End-to-end analytics project on a Meta (Facebook / Instagram) advertising dataset: **400,000 ad events, 200 ads, 50 campaigns, 9,841 users**. Raw CSVs → Excel audit → PostgreSQL star schema → SQL analysis → Python EDA → Power BI dashboard.
+**An end-to-end analytics project on Facebook & Instagram ad data: raw CSVs → Excel audit → PostgreSQL star schema → SQL analysis → Python EDA → Power BI dashboard.**
 
-## Tech stack
+`400,000 ad events` · `200 ads` · `50 campaigns` · `9,841 users` · `~3 months of activity (May–Aug 2025)`
+
+---
+
+## 1. Problem statement & objectives
+A marketing team runs many ad campaigns across Facebook and Instagram and needs to know **what is actually driving engagement and conversions**. This project turns four messy raw files into a clean, analysis-ready warehouse and answers:
+
+1. How does engagement break down across the funnel (impression → click → like / comment / share → purchase)?
+2. Which campaigns and platforms perform best, by **volume** and by **efficiency (CTR)**?
+3. Which audience segments (age, gender) convert most?
+4. When are users most active (hour, weekday, time of day)?
+5. How reliable is the data, and what must be fixed before trusting the numbers?
+
+## 2. Dataset
+Kaggle Meta ads dataset, split into four CSVs (`data/raw/`):
+
+| File | Rows | Description |
+|---|---|---|
+| `users.csv` | 9,841 | user_id, gender, age, age_group, country, location, interests |
+| `campaigns.csv` | 50 | campaign_id, name, start/end date, duration, total budget |
+| `ads.csv` | 200 | ad_id, campaign_id, platform, ad type, target gender / age group / interests |
+| `ad_events.csv` | 400,000 | event_id, ad_id, user_id, timestamp, day_of_week, time_of_day, event_type |
+
+Event types: Impression, Click, Like, Comment, Share, Purchase.
+
+## 3. Tech stack
 PostgreSQL (pgAdmin) · SQL · Python (pandas, SQLAlchemy, matplotlib, seaborn) · Power BI (DAX) · Excel (Power Pivot)
 
-## Workflow
-1. **Excel** – data audit (found scientific-notation / date-damaged `user_id`s and events with no matching user) and a quick Excel dashboard.
-2. **PostgreSQL staging** – raw CSVs loaded as text into a `staging` schema.
-3. **Cleaning** – `user_id` repaired via a mapping table (zero-padding, scientific notation matched back through `ad_events`, 4 date-damaged IDs fixed manually).
-4. **Star schema** (`analytics` schema) – `fact_ad_events` + `dim_users`, `dim_ads` (campaign attributes merged in), `dim_date`.
-5. **Validation** – 11 reconciliation checks and 11 data-quality checks in SQL.
-6. **Analysis** – business questions answered in SQL, then explored in Python.
-7. **Power BI** – data model, DAX measures (Click, Impression, Purchase, CTR %, Total Events) and dashboard.
+## 4. Workflow
+| Stage | What was done | Where |
+|---|---|---|
+| Excel audit | Imported all four files into Power Pivot, profiled data, built a first dashboard | `excel/` |
+| Staging | Raw CSVs loaded as text into the `staging` schema | `sql/` |
+| Cleaning | Repaired corrupted `user_id`s (see below) | `sql/` |
+| Star schema | `fact_ad_events` + `dim_users`, `dim_ads`, `dim_date` in the `analytics` schema | `sql/` |
+| Validation | 11 reconciliation checks + 11 data-quality checks | `sql/` |
+| Analysis | Business questions answered in SQL | `sql/` |
+| Python EDA | Event mix, hourly/daily patterns, platform, campaign and age-group views | `notebooks/` |
+| Power BI | Data model, DAX measures, dashboard | `powerbi/` |
 
-## Data model
+### Data cleaning
+- **`user_id` corruption (Excel):** 225 IDs had been turned into scientific notation (e.g. `1E+05`) and a few into dates (e.g. `Dec-30`).
+- **Fix (SQL):** a `user_id_map` table repairs them: zero-padding for normal IDs, scientific-notation IDs matched back through `ad_events`, and 4 date-damaged IDs corrected manually. All 9,841 users were repaired, with no duplicates after repair.
+- **Unknown user:** events whose user isn't in `users.csv` are linked to a placeholder `user_key = 0` ("Unknown") instead of being dropped, so event totals still reconcile to 400,000.
+- **Budget double-counting guard:** campaign budget is repeated on every ad row in `dim_ads`, so it is never summed from there (de-duplicated by campaign first).
+
+## 5. Data model (star schema)
 ![Star schema](images/er_diagram_star_schema.jpeg)
 
-## Key findings
-- **Funnel:** 339,812 impressions out of 400,000 events; 40,079 clicks → 2,031 purchases (~5% of clicks).
-- **Campaigns:** Campaign 42 has the highest event volume (16,030); Campaign 12 has the highest CTR (12.93%). Volume ≠ effectiveness.
-- **Platforms:** Instagram CTR 11.86% vs Facebook 11.76% — essentially equal. Facebook has more total clicks (25,389 vs 14,690) because it runs more ads (127 vs 73).
-- **Audience:** ages 25–34 (830) and 18–24 (635) account for ~73% of purchases with a known age group.
-- **Timing:** activity is almost flat across hours, weekdays and times of day (Friday highest, Sunday lowest, small gap).
+| Table | Grain | Key columns |
+|---|---|---|
+| `fact_ad_events` | one row per event | event_id (PK), ad_id, user_key, date_key, event_timestamp, hour_of_day, day_of_week, time_of_day, event_type |
+| `dim_users` | one row per user | user_key (PK), user_id, gender, age, age_group, country, location, interests |
+| `dim_ads` | one row per ad (campaign attributes merged in) | ad_id (PK), platform, ad_type, targeting, campaign_id, campaign_name, dates, duration, budget |
+| `dim_date` | one row per calendar day | date_key (PK, yyyymmdd), full_date, year, quarter, month, day_name, week_of_year, is_weekend |
 
-## Data-quality caveats
-- 6,274 events belong to users not present in `users.csv` (linked to an "Unknown" user).
-- 222,527 events fall outside their campaign's start/end window — worth investigating before drawing firm conclusions about campaign performance.
-- Purchase / revenue / cost data is not in the dataset, so ROI and cost-per-click can't be computed.
+Original (raw) model: `images/er_diagram_raw.jpeg`. Power BI model: `images/powerbi_data_model.png`.
 
-## Repository structure
+## 6. Dashboards
+**Power BI** (`powerbi/PowerBI_Dashboard.pbix`): KPI cards, top 10 campaigns by clicks, platform and hourly charts, event funnel.
+DAX measures: `Click`, `Impression`, `Purchase`, `CTR (%)` (= Clicks ÷ Impressions × 100), `Total Events`.
+
+**Excel** (`excel/Excel_dashboard.xlsx`): KPI cards (total budget 2,535,923.78 · 9,841 unique users · 50 campaigns · 400,000 events), events by ad type and event type, budget by campaign, events by weekday and time of day.
+
+![Excel dashboard](images/excel_dashboard.png)
+
+## 7. Key findings
+**Funnel**
+- 339,812 impressions (85% of all events) → 40,079 clicks → 2,031 purchases.
+- Overall CTR ≈ **11.8%**; about **5% of clicks** end in a purchase.
+- Other engagement: 12,013 likes, 4,108 comments, 1,957 shares.
+
+**Campaigns**
+- **Campaign 42** has the highest event volume (16,030); **Campaign 12** has the highest CTR (12.93%). The busiest campaign is not the most efficient one.
+
+**Platforms**
+- Instagram CTR **11.86%** vs Facebook **11.76%**: effectively equal.
+- Facebook has more total clicks (25,389 vs 14,690) mainly because it runs more ads (127 vs 73), not because it performs better per impression.
+
+**Audience**
+- Users aged **25–34 (830 purchases)** and **18–24 (635)** account for ~**73%** of purchases with a known age group.
+- User base: 25–34 (4,062) and 18–24 (3,075) are also the largest groups; Male 5,443 · Female 3,395 · Other 1,003.
+
+**Timing**
+- Activity is almost flat across all 24 hours (~16.5K events/hour), across weekdays (Friday 57,403 highest, Sunday 56,990 lowest) and times of day (afternoon slightly ahead). There is no strong "best time to advertise" signal in this data.
+
+## 8. Business recommendations
+1. **Judge campaigns on CTR and conversion, not just volume.** Shift budget toward high-CTR campaigns like Campaign 12 and review the high-volume, lower-CTR ones.
+2. **Treat Facebook and Instagram as equals on efficiency.** Allocate by audience reach and cost rather than assuming one platform converts better.
+3. **Prioritise 18–34 audiences** for conversion-focused creatives, and test whether 35+ segments can be grown.
+4. **Don't over-optimise scheduling.** With flat hourly/daily patterns, timing is a low-impact lever compared with audience and creative.
+5. **Fix tracking gaps** (below) before using this data for budget decisions.
+
+## 9. Data-quality caveats & limitations
+- **6,274 events** belong to users not found in `users.csv` (linked to "Unknown").
+- **222,527 events** fall outside their campaign's start/end window, which needs investigation before drawing firm conclusions about campaign performance.
+- Only **48 of 50 campaigns** have ads attached; the other two have budget but no events.
+- The dataset has **no revenue, cost or spend-per-event data**, so ROI, CPC and CPA can't be calculated. Conclusions are about engagement, not profit.
+- Interests columns (`users.interests`, `ads.target_interests`) are kept as raw text; no interest-level analysis yet.
+
+## 10. Repository structure
 ```
 ├── data/raw/          # ads, campaigns, users, ad_events (CSV)
 ├── excel/             # Excel audit + dashboard (Power Pivot model)
-├── sql/               # staging, cleaning, star schema, validation, analysis queries
+├── sql/               # staging, cleaning, star schema, validation, analysis
 ├── notebooks/         # Python EDA (meta_ads_eda.ipynb)
 ├── powerbi/           # PowerBI_Dashboard.pbix
-└── images/            # ER diagrams, data models, dashboard screenshots
+├── images/            # ER diagrams, data models, dashboard screenshots
+├── requirements.txt
+└── README.md
 ```
 
-## How to reproduce
-1. Create a PostgreSQL database `meta_ads_analytics` and run `sql/meta_ads_analytics.sql` (load the four CSVs from `data/raw/` into the `staging` tables first).
-2. `pip install -r requirements.txt`
-3. Set your connection string, then run the notebook:
+## 11. How to reproduce
+1. Create a PostgreSQL database `meta_ads_analytics`.
+2. Run the staging section of `sql/meta_ads_analytics.sql`, load the four CSVs from `data/raw/` into the `staging` tables, then run the rest of the script (cleaning → star schema → validation → analysis).
+3. Install dependencies: `pip install -r requirements.txt`
+4. Set your connection string and open the notebook:
    ```bash
    export DATABASE_URL="postgresql+psycopg2://USER:PASSWORD@localhost:5432/meta_ads_analytics"
    jupyter notebook notebooks/meta_ads_eda.ipynb
    ```
-4. Open `powerbi/PowerBI_Dashboard.pbix` in Power BI Desktop (re-point the data source to your PostgreSQL instance if prompted).
+   (Windows cmd: `set DATABASE_URL=...`)
+5. Open `powerbi/PowerBI_Dashboard.pbix` in Power BI Desktop and re-point the data source to your PostgreSQL instance if prompted.
 
-## Screenshots
-![Excel dashboard](images/excel_dashboard.png)
-![Power BI data model](images/powerbi_data_model.png)
+## 12. Skills demonstrated
+Data cleaning & auditing · dimensional modelling (star schema) · advanced SQL (CTEs, window functions, joins, validation checks) · Python EDA & visualisation · DAX & Power BI modelling · Excel Power Pivot · business storytelling
 
 ## Author
-Bantu Varshasri · [varshasr.com](https://varshasr.com)
+**Bantu Varshasri** · [varshasr.com](https://varshasr.com) · [GitHub](https://github.com/varshasri11)
