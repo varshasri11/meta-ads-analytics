@@ -142,4 +142,4 @@ File: `powerbi/PowerBI_Dashboard.pbix`
 Data cleaning & auditing · dimensional modelling (star schema) · advanced SQL (CTEs, window functions, joins, validation checks) · Python EDA & visualisation · DAX & Power BI modelling · Excel Power Pivot · business storytelling
 
 ## Author
-**Bantu Varshasri** · [varshasr.com](https://varshasr.com) · [GitHub](https://github.com/varshasri11)
+**Bantu Varshasri** · [GitHub](https://github.com/varshasri11)
